@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  nms_mongo:
+    build: ./mongo
+    container_name: nms_mongo
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_DATABASE: admin
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./mongo/data:/data/db
+      - ./mongo/mongo.conf:/etc/mongo.conf:ro
+      - ./mongo/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js:ro
+    networks:
+      - app-network
+    command: mongod --config /etc/mongo.conf
+
+  nms_redis:
+    build: ./redis
+    container_name: nms_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./redis/data:/data
+    networks:
+      - app-network
+
+  nms_communication:
+    container_name: nms_communication
+    image: 'nats'
+    volumes:
+      - ./:/backend
+    command: "-c /backend/nats/nats.conf"
+    networks:
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-file: "3"   
+        max-size: "5m"
+    ports:
+      - 6969:6969
+      - 4362:4362
+      - 4376:4376
+      - 440:440
+
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: dozzle
+    ports:
+      - "8080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - app-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  app-network:
+    driver: bridge
