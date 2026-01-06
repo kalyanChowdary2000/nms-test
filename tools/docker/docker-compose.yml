@@ -18,6 +18,11 @@ services:
     networks:
       - app-network
     command: mongod --config /etc/mongo.conf
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   nms_redis:
     build: ./redis
@@ -32,10 +37,11 @@ services:
 
   nms_communication:
     container_name: nms_communication
-    image: 'nats'
+    image: 'nats:latest'
     volumes:
-      - ./:/backend
-    command: "-c /backend/nats/nats.conf"
+      - ./nats/nats.conf:/etc/nats/nats.conf:ro
+      - ./nats/data:/data
+    command: "-c /etc/nats/nats.conf"
     networks:
       - app-network
     logging:
@@ -44,11 +50,88 @@ services:
         max-file: "3"   
         max-size: "5m"
     ports:
-      - 6969:6969
-      - 4362:4362
-      - 4376:4376
-      - 440:440
+      - "4222:4222"
+      - "8222:8222"
+      - "6222:6222"
 
+  api-gateway:
+    build:
+      context: ../..
+      dockerfile: src/api-gateway/Dockerfile
+    container_name: nms_api_gateway
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      NATS_URL: nats://nms_communication:4222
+      FRONTEND_URL: http://localhost:3001
+    networks:
+      - app-network
+    depends_on:
+      - nms_communication
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  nms_user:
+    build:
+      context: ../..
+      dockerfile: src/user/Dockerfile
+    restart: always
+    environment:
+      NATS_URL: nats://nms_communication:4222
+      MONGODB_URI: mongodb://root:password@nms_mongo:27017/nms?authSource=admin
+    networks:
+      - app-network
+    depends_on:
+      - nms_communication
+      - nms_mongo
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # Note: To scale, use: docker-compose up -d --scale nms_user=2 --scale nms_device=2
+
+  nms_device:
+    build:
+      context: ../..
+      dockerfile: src/device/Dockerfile
+    restart: always
+    environment:
+      NATS_URL: nats://nms_communication:4222
+      MONGODB_URI: mongodb://root:password@nms_mongo:27017/nms?authSource=admin
+    networks:
+      - app-network
+    depends_on:
+      - nms_communication
+      - nms_mongo
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: Dockerfile
+    container_name: nms_frontend
+    restart: always
+    ports:
+      - "3001:80"
+    networks:
+      - app-network
+    depends_on:
+      - api-gateway
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   dozzle:
     image: amir20/dozzle:latest

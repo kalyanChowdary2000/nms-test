@@ -54,3 +54,18 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Tools folder data
+tools/docker/mongo/data/
+tools/docker/redis/data/
+tools/docker/nats/data/
+tools/docker/**/data/
+tools/docker/**/*.log
+
+# Frontend
+frontend/dist
+frontend/node_modules
+frontend/.vite
+
+# Scripts output
+scripts/*.log

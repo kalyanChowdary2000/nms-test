@@ -3,6 +3,37 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "webpack": false,
+    "tsConfigPath": "tsconfig.json"
+  },
+  "projects": {
+    "api-gateway": {
+      "type": "application",
+      "root": "src/api-gateway",
+      "entryFile": "main",
+      "sourceRoot": "src/api-gateway",
+      "compilerOptions": {
+        "tsConfigPath": "tsconfig.json"
+      }
+    },
+    "user": {
+      "type": "application",
+      "root": "src/user",
+      "entryFile": "main",
+      "sourceRoot": "src/user",
+      "compilerOptions": {
+        "tsConfigPath": "tsconfig.json"
+      }
+    },
+    "device": {
+      "type": "application",
+      "root": "src/device",
+      "entryFile": "main",
+      "sourceRoot": "src/device",
+      "compilerOptions": {
+        "tsConfigPath": "tsconfig.json"
+      }
+    }
   }
 }

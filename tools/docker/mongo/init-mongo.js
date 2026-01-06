@@ -1,11 +1,12 @@
-db = db.getSiblingDB('admin');
-db.createUser({
-    user: "kalyan",
-    pwd: "kalyanPassword",
-    roles: [
-        { role: "readWrite", db: "user" },
-        { role: "dbAdmin", db: "user" }
-    ]
-});
+// Initialize MongoDB with nms database
+db = db.getSiblingDB('nms');
 
-print("✅ Custom MongoDB user created successfully!");
+// Create collections
+db.createCollection('users');
+db.createCollection('devices');
+
+// Create indexes
+db.users.createIndex({ email: 1 }, { unique: true });
+db.devices.createIndex({ name: 1 });
+
+print('✅ MongoDB initialized with nms database');
