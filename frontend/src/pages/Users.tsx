@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+
 import { userApi, User } from '../services/api';
 import './Users.css';
 
 export default function Users() {
   const [users, setUsers] = useState<User[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
@@ -22,6 +24,19 @@ export default function Users() {
       setLoading(false);
     }
   };
+
+  const handleSearch = async (value: string) => {
+    setSearch(value);
+
+    if (!value.trim()) {
+      fetchUsers();
+      return;
+    }
+
+    const response = await userApi.search(value);
+    setUsers(response.users || []);
+  };
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +72,14 @@ export default function Users() {
         <button onClick={() => setShowForm(!showForm)} className="btn btn-primary">
           {showForm ? 'Cancel' : 'Add User'}
         </button>
+        <input
+          type="text"
+          placeholder="Search by name or email"
+          value={search}
+          onChange={(e) => handleSearch(e.target.value)}
+          style={{ padding: '8px', width: '250px' }}
+        />
+
       </div>
 
       {showForm && (

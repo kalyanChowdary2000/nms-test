@@ -4,7 +4,7 @@ import { UserService } from './user.service';
 
 @Controller()
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
   @MessagePattern('get_users')
   async getUsers() {
@@ -15,6 +15,13 @@ export class UserController {
   async getUser(@Payload() data: { id: string }) {
     return this.userService.findOne(data.id);
   }
+  //for search users
+  @MessagePattern('search_users')
+  async searchUsers(@Payload() data: { query: string }) {
+    console.log(`[UserController] searchUsers - Searching users with query: ${data.query}`);
+    return this.userService.search(data.query);
+  }
+
 
   @MessagePattern('get_user_by_email')
   async getUserByEmail(@Payload() data: { email: string }) {
@@ -33,7 +40,7 @@ export class UserController {
   }
 
   @MessagePattern('update_user')
-  async updateUser(@Payload() data: { id: string; [key: string]: any }) {
+  async updateUser(@Payload() data: { id: string;[key: string]: any }) {
     const { id, ...updateData } = data;
     return this.userService.update(id, updateData);
   }

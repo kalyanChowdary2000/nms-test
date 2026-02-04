@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+// const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_URL = (import.meta as any).env.VITE_API_URL || 'http://localhost:3000';
+
 
 const api = axios.create({
   baseURL: API_URL,
@@ -8,6 +10,22 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('access_token');
+
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 
 export interface User {
   _id?: string;
@@ -40,6 +58,7 @@ export const userApi = {
   getById: (id: string) => api.get(`/users/${id}`).then((res) => res.data),
   create: (data: Partial<User>) => api.post('/users', data).then((res) => res.data),
   update: (id: string, data: Partial<User>) => api.put(`/users/${id}`, data).then((res) => res.data),
+  search: (query: string) => api.get(`/users/search?q=${query}`).then((res) => res.data),
   delete: (id: string) => api.delete(`/users/${id}`).then((res) => res.data),
   login: (email: string, password: string) => api.post('/auth/login', { email, password }).then((res) => res.data),
   register: (data: Partial<User> & { password: string }) => api.post('/auth/register', data).then((res) => res.data),

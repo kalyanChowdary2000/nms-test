@@ -5,12 +5,16 @@ import * as bcrypt from 'bcrypt';
 import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LoginDto } from './dto/login.dto';
+import { JwtService } from '@nestjs/jwt';
+
 
 @Injectable()
 export class UserService {
   constructor(
     @InjectModel(User.name) private userModel: Model<UserDocument>,
-  ) {}
+    private jwtService: JwtService,
+
+  ) { }
 
   async findAll() {
     console.log('[UserService] findAll - Fetching all users');
@@ -81,6 +85,26 @@ export class UserService {
     return { user: updatedUser, service: 'user-service' };
   }
 
+
+  // for search users
+  async search(query: string) {
+    console.log(`[UserService] search - Searching users with query: ${query}`);
+
+    const users = await this.userModel
+      .find({
+        $or: [
+          { name: { $regex: query, $options: 'i' } },
+          { email: { $regex: query, $options: 'i' } },
+        ],
+      })
+      .select('-password')
+      .exec();
+
+    console.log(`[UserService] search - Found ${users.length} users`);
+    return { users, service: 'user-service' };
+  }
+
+
   async remove(id: string) {
     console.log(`[UserService] remove - Deleting user with id: ${id}`);
     const deletedUser = await this.userModel.findByIdAndDelete(id).select('-password').exec();
@@ -109,8 +133,27 @@ export class UserService {
     }
 
     console.log(`[UserService] validateUser - Login successful for: ${loginDto.email}`);
+    // const userObject = user.toObject();
+    // const { password, ...userWithoutPassword } = userObject;
+    // return { user: userWithoutPassword, service: 'user-service' };
+
     const userObject = user.toObject();
     const { password, ...userWithoutPassword } = userObject;
-    return { user: userWithoutPassword, service: 'user-service' };
+
+    /* 🔐 JWT PAYLOAD */
+    const payload = {
+      sub: user._id,
+      email: user.email,
+    };
+
+    /* 🔑 SIGN TOKEN */
+    const access_token = this.jwtService.sign(payload);
+
+    return {
+      user: userWithoutPassword,
+      access_token,
+      service: 'user-service',
+    };
+
   }
 }

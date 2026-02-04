@@ -1,7 +1,10 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Inject, Query } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiGatewayService } from './api-gateway.service';
 import { firstValueFrom } from 'rxjs';
+import { UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+
 
 @Controller()
 export class ApiGatewayController {
@@ -9,13 +12,24 @@ export class ApiGatewayController {
     private readonly apiGatewayService: ApiGatewayService,
     @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
     @Inject('DEVICE_SERVICE') private readonly deviceClient: ClientProxy,
-  ) {}
+  ) { }
 
   // User routes
+  @UseGuards(JwtAuthGuard)
   @Get('users')
   async getUsers() {
     console.log('[ApiGateway] GET /users - Fetching all users');
     return firstValueFrom(this.userClient.send('get_users', {}));
+  }
+
+    //for search users
+  @Get('users/search')
+  async searchUsers(@Query('q') query: string) {
+    console.log(`[ApiGateway] GET /users/search?q=${query}`);
+    console.log(query);
+    return firstValueFrom(
+      this.userClient.send('search_users', { query }),
+    );
   }
 
   @Get('users/:id')
@@ -23,6 +37,9 @@ export class ApiGatewayController {
     console.log(`[ApiGateway] GET /users/${id} - Fetching user`);
     return firstValueFrom(this.userClient.send('get_user', { id }));
   }
+
+
+
 
   @Post('users')
   async createUser(@Body() createUserDto: any) {
@@ -45,6 +62,7 @@ export class ApiGatewayController {
   }
 
   // Device routes
+  @UseGuards(JwtAuthGuard)
   @Get('devices')
   async getDevices() {
     console.log('[ApiGateway] GET /devices - Fetching all devices');
@@ -121,7 +139,7 @@ export class ApiGatewayController {
   async updateDevicePins(@Body() scriptData: { deviceId: string; pins: Array<{ pinNumber: number; adcValue?: number; gpioValue?: number; mode?: string }> }) {
     console.log(`[ApiGateway] POST /script/update-device-pins - Updating ${scriptData.pins.length} pins for device: ${scriptData.deviceId}`);
     const results: Array<{ pinNumber: number; success: boolean; result?: any; error?: string }> = [];
-    
+
     for (const pin of scriptData.pins) {
       try {
         const result = await firstValueFrom(
@@ -134,7 +152,7 @@ export class ApiGatewayController {
         console.error(`[ApiGateway] Script - Failed to update pin ${pin.pinNumber}:`, error.message);
       }
     }
-    
+
     return {
       deviceId: scriptData.deviceId,
       totalPins: scriptData.pins.length,
@@ -147,7 +165,7 @@ export class ApiGatewayController {
   async bulkUpdateDevices(@Body() scriptData: { devices: Array<{ id: string; name?: string; status?: string; type?: string }> }) {
     console.log(`[ApiGateway] POST /script/bulk-update-devices - Updating ${scriptData.devices.length} devices`);
     const results: Array<{ deviceId: string; success: boolean; result?: any; error?: string }> = [];
-    
+
     for (const device of scriptData.devices) {
       try {
         const { id, ...updateData } = device;
@@ -161,7 +179,7 @@ export class ApiGatewayController {
         console.error(`[ApiGateway] Script - Failed to update device ${device.id}:`, error.message);
       }
     }
-    
+
     return {
       totalDevices: scriptData.devices.length,
       results,
