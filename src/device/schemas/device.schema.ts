@@ -20,6 +20,34 @@ export class DevicePin {
 
 const DevicePinSchema = SchemaFactory.createForClass(DevicePin);
 
+@Schema({ _id: false, timestamps: false })
+export class PinSnapshot {
+  @Prop({ required: true })
+  pinNumber: number;
+
+  @Prop()
+  adcValue?: number;
+
+  @Prop()
+  gpioValue?: number;
+
+  @Prop()
+  mode?: string;
+}
+
+const PinSnapshotSchema = SchemaFactory.createForClass(PinSnapshot);
+
+@Schema({ _id: false, timestamps: false })
+export class PinHistoryEntry {
+  @Prop({ type: [PinSnapshotSchema], required: true })
+  pins: PinSnapshot[];
+
+  @Prop({ required: true, default: Date.now })
+  timestamp: Date;
+}
+
+const PinHistoryEntrySchema = SchemaFactory.createForClass(PinHistoryEntry);
+
 @Schema({ timestamps: true })
 export class Device {
   @Prop({ required: true })
@@ -33,6 +61,9 @@ export class Device {
 
   @Prop({ type: [DevicePinSchema], default: [] })
   pins: DevicePin[];
+
+  @Prop({ type: [PinHistoryEntrySchema], default: [] })
+  pinHistory: PinHistoryEntry[];
 
   @Prop()
   description?: string;

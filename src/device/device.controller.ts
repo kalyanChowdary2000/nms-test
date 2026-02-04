@@ -47,5 +47,15 @@ export class DeviceController {
   async getAllPins(@Payload() data: { deviceId: string }) {
     return this.deviceService.getAllPins(data.deviceId);
   }
+
+  @MessagePattern('get_pin_history')
+  async getPinHistory(@Payload() data: { deviceId: string; pinNumber?: number; limit?: number }) {
+    return this.deviceService.getPinHistory(data.deviceId, data.pinNumber, data.limit);
+  }
+
+  @MessagePattern('update_pins_bulk')
+  async updatePinsBulk(@Payload() data: { deviceId: string; pins: Array<{ pinNumber: number; adcValue?: number; gpioValue?: number; mode?: string }> }) {
+    return this.deviceService.updatePinsBulk(data.deviceId, data.pins);
+  }
 }
 

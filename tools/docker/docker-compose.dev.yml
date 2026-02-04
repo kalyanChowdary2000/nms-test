@@ -63,6 +63,7 @@ services:
     build:
       context: ../..
       dockerfile: src/api-gateway/Dockerfile.dev
+      network: host
     container_name: nms_api_gateway
     restart: always
     ports:
@@ -92,6 +93,7 @@ services:
     build:
       context: ../..
       dockerfile: src/user/Dockerfile.dev
+      network: host
     container_name: nms_user
     restart: always
     environment:
@@ -119,6 +121,7 @@ services:
     build:
       context: ../..
       dockerfile: src/device/Dockerfile.dev
+      network: host
     container_name: nms_device
     restart: always
     environment:

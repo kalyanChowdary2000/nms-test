@@ -9,7 +9,7 @@ import { UpdatePinDto } from './dto/update-pin.dto';
 export class DeviceService {
   constructor(
     @InjectModel(Device.name) private deviceModel: Model<DeviceDocument>,
-  ) {}
+  ) { }
 
   async findAll() {
     console.log('[DeviceService] findAll - Fetching all devices');
@@ -88,12 +88,13 @@ export class DeviceService {
     if (pinIndex === -1) {
       // Pin doesn't exist, create it
       console.log(`[DeviceService] updatePin - Creating new pin ${updatePinDto.pinNumber}`);
-      device.pins.push({
+      const newPin = {
         pinNumber: updatePinDto.pinNumber,
         adcValue: updatePinDto.adcValue ?? 0,
         gpioValue: updatePinDto.gpioValue ?? 0,
         mode: updatePinDto.mode ?? 'input',
-      });
+      };
+      device.pins.push(newPin);
     } else {
       // Update existing pin
       console.log(`[DeviceService] updatePin - Updating existing pin ${updatePinDto.pinNumber}`);
@@ -113,6 +114,73 @@ export class DeviceService {
 
     const updatedDevice = await device.save();
     console.log(`[DeviceService] updatePin - Pin updated successfully for device: ${device.name}`);
+    return { device: updatedDevice, service: 'device-service' };
+  }
+
+  async updatePinsBulk(deviceId: string, pins: UpdatePinDto[]) {
+    console.log(`[DeviceService] updatePinsBulk - Updating ${pins.length} pins for device: ${deviceId}`);
+    const device = await this.deviceModel.findById(deviceId).exec();
+    if (!device) {
+      console.log(`[DeviceService] updatePinsBulk - Device not found: ${deviceId}`);
+      throw new NotFoundException('Device not found');
+    }
+
+    // Update all pins
+    for (const updatePinDto of pins) {
+      const pinIndex = device.pins.findIndex(
+        (p) => p.pinNumber === updatePinDto.pinNumber,
+      );
+
+      if (pinIndex === -1) {
+        // Pin doesn't exist, create it
+        const newPin = {
+          pinNumber: updatePinDto.pinNumber,
+          adcValue: updatePinDto.adcValue ?? 0,
+          gpioValue: updatePinDto.gpioValue ?? 0,
+          mode: updatePinDto.mode ?? 'input',
+        };
+        device.pins.push(newPin);
+      } else {
+        // Update existing pin
+        if (updatePinDto.adcValue !== undefined) {
+          device.pins[pinIndex].adcValue = updatePinDto.adcValue;
+        }
+        if (updatePinDto.gpioValue !== undefined) {
+          device.pins[pinIndex].gpioValue = updatePinDto.gpioValue;
+        }
+        if (updatePinDto.mode) {
+          device.pins[pinIndex].mode = updatePinDto.mode;
+        }
+      }
+    }
+
+    // Create snapshot of all current pins (0-15)
+    const pinSnapshots = Array.from({ length: 16 }, (_, i) => {
+      const pin = device.pins.find((p) => p.pinNumber === i);
+      return {
+        pinNumber: i,
+        adcValue: pin?.adcValue,
+        gpioValue: pin?.gpioValue,
+        mode: pin?.mode || 'input',
+      };
+    });
+
+    // Store snapshot in history
+    if (!device.pinHistory) {
+      device.pinHistory = [];
+    }
+    device.pinHistory.push({
+      pins: pinSnapshots,
+      timestamp: new Date(),
+    });
+
+    // Keep only last 1000 history entries per device to prevent unbounded growth
+    if (device.pinHistory.length > 1000) {
+      device.pinHistory = device.pinHistory.slice(-1000);
+    }
+
+    const updatedDevice = await device.save();
+    console.log(`[DeviceService] updatePinsBulk - Updated ${pins.length} pins for device: ${device.name}, history entries: ${updatedDevice.pinHistory.length}`);
     return { device: updatedDevice, service: 'device-service' };
   }
 
@@ -144,5 +212,66 @@ export class DeviceService {
 
     console.log(`[DeviceService] getAllPins - Found ${device.pins.length} pins for device: ${device.name}`);
     return { pins: device.pins, service: 'device-service' };
+  }
+
+  async getPinHistory(deviceId: string, pinNumber?: number, limit?: number) {
+    console.log(`[DeviceService] getPinHistory - Fetching pin history for device: ${deviceId}, pinNumber: ${pinNumber || 'all'}`);
+    const device = await this.deviceModel.findById(deviceId).exec();
+    if (!device) {
+      console.log(`[DeviceService] getPinHistory - Device not found: ${deviceId}`);
+      throw new NotFoundException('Device not found');
+    }
+
+    let history:any = device.pinHistory || [];
+    console.log(`[DeviceService] getPinHistory - Raw history entries from DB: ${history.length}`);
+    
+    // Convert to plain objects if needed (Mongoose documents)
+    if (history.length > 0 && history[0].toObject) {
+      history = history.map((entry: any) => entry.toObject ? entry.toObject() : entry);
+    }
+
+    // Sort by timestamp descending (newest first)
+    history = history.sort((a: any, b: any) => {
+      const timeA = a.timestamp instanceof Date ? a.timestamp.getTime() : new Date(a.timestamp).getTime();
+      const timeB = b.timestamp instanceof Date ? b.timestamp.getTime() : new Date(b.timestamp).getTime();
+      return timeB - timeA;
+    });
+
+    // Filter by pin number if provided (extract specific pin from each snapshot)
+    if (pinNumber !== undefined) {
+      history = history.map((entry) => {
+        const pin = entry.pins?.find((p) => p.pinNumber === pinNumber);
+        return pin
+          ? {
+              timestamp: entry.timestamp,
+              pin: pin,
+            }
+          : null;
+      }).filter((entry) => entry !== null) as any[];
+    }
+
+    // Apply limit if provided
+    if (limit && limit > 0) {
+      history = history.slice(0, limit);
+    }
+
+    console.log(`[DeviceService] getPinHistory - Returning ${history.length} history entries`);
+    
+    // Ensure history entries have the correct structure
+    const formattedHistory = history.map((entry: any) => {
+      // Ensure pins array exists and is properly formatted
+      const pins = entry.pins || [];
+      return {
+        pins: pins.map((pin: any) => ({
+          pinNumber: pin.pinNumber,
+          adcValue: pin.adcValue,
+          gpioValue: pin.gpioValue,
+          mode: pin.mode,
+        })),
+        timestamp: entry.timestamp,
+      };
+    });
+    
+    return { history: formattedHistory, service: 'device-service' };
   }
 }

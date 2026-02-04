@@ -35,6 +35,18 @@ export interface DevicePin {
   mode: string;
 }
 
+export interface PinSnapshot {
+  pinNumber: number;
+  adcValue?: number;
+  gpioValue?: number;
+  mode?: string;
+}
+
+export interface PinHistoryEntry {
+  pins: PinSnapshot[];
+  timestamp: string | Date;
+}
+
 export const userApi = {
   getAll: () => api.get('/users').then((res) => res.data),
   getById: (id: string) => api.get(`/users/${id}`).then((res) => res.data),
@@ -55,6 +67,10 @@ export const deviceApi = {
   getPin: (id: string, pinNumber: number) => api.get(`/devices/${id}/pins/${pinNumber}`).then((res) => res.data),
   updatePin: (id: string, pinData: Partial<DevicePin> & { pinNumber: number }) =>
     api.put(`/devices/${id}/pins`, pinData).then((res) => res.data),
+  getAllPinsHistory: (id: string, limit?: number) =>
+    api.get(`/devices/${id}/pins/history`, { params: limit ? { limit } : {} }).then((res) => res.data),
+  getPinHistory: (id: string, pinNumber: number, limit?: number) =>
+    api.get(`/devices/${id}/pins/${pinNumber}/history`, { params: limit ? { limit } : {} }).then((res) => res.data),
 };
 
 export const scriptApi = {

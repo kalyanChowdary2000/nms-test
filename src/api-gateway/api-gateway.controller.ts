@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Inject } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Inject } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiGatewayService } from './api-gateway.service';
 import { firstValueFrom } from 'rxjs';
@@ -16,6 +16,12 @@ export class ApiGatewayController {
   async getUsers() {
     console.log('[ApiGateway] GET /users - Fetching all users');
     return firstValueFrom(this.userClient.send('get_users', {}));
+  }
+
+  @Get('users/search')
+  async searchUsers(@Query('q') query: string) {
+    console.log(`[ApiGateway] GET /users/search - Searching users with query: ${query}`);
+    return firstValueFrom(this.userClient.send('search_users', { query }));
   }
 
   @Get('users/:id')
@@ -95,6 +101,45 @@ export class ApiGatewayController {
     return firstValueFrom(this.deviceClient.send('get_all_pins', { deviceId: id }));
   }
 
+  // IMPORTANT: More specific routes (with literal paths) must come BEFORE parameterized routes
+  // Otherwise /devices/:id/pins/history matches /devices/:id/pins/:pinNumber with pinNumber="history"
+  @Get('devices/:id/pins/history')
+  async getAllPinsHistory(
+    @Param('id') id: string,
+    @Query('limit') limit?: string,
+  ) {
+    console.log(`[ApiGateway] GET /devices/${id}/pins/history - Fetching all pins history`);
+    try {
+      const result = await firstValueFrom(
+        this.deviceClient.send('get_pin_history', {
+          deviceId: id,
+          limit: limit ? parseInt(limit) : undefined,
+        }),
+      );
+      console.log(`[ApiGateway] GET /devices/${id}/pins/history - Success, returning ${result.history?.length || 0} entries`);
+      return result;
+    } catch (error: any) {
+      console.error(`[ApiGateway] GET /devices/${id}/pins/history - Error:`, error.message);
+      throw error;
+    }
+  }
+
+  @Get('devices/:id/pins/:pinNumber/history')
+  async getPinHistory(
+    @Param('id') id: string,
+    @Param('pinNumber') pinNumber: string,
+    @Query('limit') limit?: string,
+  ) {
+    console.log(`[ApiGateway] GET /devices/${id}/pins/${pinNumber}/history - Fetching pin history`);
+    return firstValueFrom(
+      this.deviceClient.send('get_pin_history', {
+        deviceId: id,
+        pinNumber: parseInt(pinNumber),
+        limit: limit ? parseInt(limit) : undefined,
+      }),
+    );
+  }
+
   @Get('devices/:id/pins/:pinNumber')
   async getPin(@Param('id') id: string, @Param('pinNumber') pinNumber: string) {
     console.log(`[ApiGateway] GET /devices/${id}/pins/${pinNumber} - Fetching pin`);
@@ -120,27 +165,31 @@ export class ApiGatewayController {
   @Post('script/update-device-pins')
   async updateDevicePins(@Body() scriptData: { deviceId: string; pins: Array<{ pinNumber: number; adcValue?: number; gpioValue?: number; mode?: string }> }) {
     console.log(`[ApiGateway] POST /script/update-device-pins - Updating ${scriptData.pins.length} pins for device: ${scriptData.deviceId}`);
-    const results: Array<{ pinNumber: number; success: boolean; result?: any; error?: string }> = [];
-    
-    for (const pin of scriptData.pins) {
-      try {
-        const result = await firstValueFrom(
-          this.deviceClient.send('update_pin', { deviceId: scriptData.deviceId, ...pin }),
-        );
-        results.push({ pinNumber: pin.pinNumber, success: true, result });
-        console.log(`[ApiGateway] Script - Updated pin ${pin.pinNumber} successfully`);
-      } catch (error) {
-        results.push({ pinNumber: pin.pinNumber, success: false, error: error.message });
-        console.error(`[ApiGateway] Script - Failed to update pin ${pin.pinNumber}:`, error.message);
-      }
+    try {
+      const result = await firstValueFrom(
+        this.deviceClient.send('update_pins_bulk', {
+          deviceId: scriptData.deviceId,
+          pins: scriptData.pins,
+        }),
+      );
+      console.log(`[ApiGateway] Script - Updated ${scriptData.pins.length} pins successfully`);
+      return {
+        deviceId: scriptData.deviceId,
+        totalPins: scriptData.pins.length,
+        success: true,
+        result,
+        service: 'api-gateway',
+      };
+    } catch (error: any) {
+      console.error(`[ApiGateway] Script - Failed to update pins:`, error.message);
+      return {
+        deviceId: scriptData.deviceId,
+        totalPins: scriptData.pins.length,
+        success: false,
+        error: error.message,
+        service: 'api-gateway',
+      };
     }
-    
-    return {
-      deviceId: scriptData.deviceId,
-      totalPins: scriptData.pins.length,
-      results,
-      service: 'api-gateway',
-    };
   }
 
   @Post('script/bulk-update-devices')

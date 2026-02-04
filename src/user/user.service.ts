@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcryptjs';
 import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LoginDto } from './dto/login.dto';
@@ -43,12 +43,11 @@ export class UserService {
         throw new ConflictException('User with this email already exists');
       }
 
-      console.log(`[UserService] create - Saving password (plaintext for development)`);
-      // Skip bcrypt hashing for development to avoid native binding issues
-      // TODO: Enable bcrypt in production
+      console.log(`[UserService] create - Hashing password with bcryptjs`);
+      const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
       const newUser = new this.userModel({
         ...createUserDto,
-        password: createUserDto.password, // Save plaintext for now
+        password: hashedPassword,
       });
       console.log(`[UserService] create - Saving user to database`);
       const savedUser = await newUser.save();
@@ -65,9 +64,8 @@ export class UserService {
   async update(id: string, updateUserDto: any) {
     console.log(`[UserService] update - Updating user with id: ${id}`);
     if (updateUserDto.password) {
-      console.log(`[UserService] update - Saving password (plaintext for development)`);
-      // Skip bcrypt hashing for development
-      // updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
+      console.log(`[UserService] update - Hashing password with bcryptjs`);
+      updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
     }
     const updatedUser = await this.userModel
       .findByIdAndUpdate(id, updateUserDto, { new: true })
@@ -100,9 +98,8 @@ export class UserService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Plaintext comparison for development (skip bcrypt)
-    // TODO: Enable bcrypt.compare in production
-    const isPasswordValid = loginDto.password === user.password;
+    // Compare password using bcryptjs
+    const isPasswordValid = await bcrypt.compare(loginDto.password, user.password);
     if (!isPasswordValid) {
       console.log(`[UserService] validateUser - Invalid password for: ${loginDto.email}`);
       throw new UnauthorizedException('Invalid credentials');

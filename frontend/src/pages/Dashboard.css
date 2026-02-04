@@ -127,3 +127,296 @@
   color: #666;
 }
 
+.section-controls {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #666;
+  cursor: pointer;
+}
+
+.toggle-label input[type="checkbox"] {
+  cursor: pointer;
+}
+
+.btn {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: background-color 0.2s;
+}
+
+.btn-secondary {
+  background-color: #6c757d;
+  color: white;
+}
+
+.btn-secondary:hover {
+  background-color: #5a6268;
+}
+
+.btn-sm {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.devices-pins-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 1.5rem;
+}
+
+.device-pins-card {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 1.5rem;
+  border: 1px solid #e9ecef;
+}
+
+.device-pins-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #dee2e6;
+}
+
+.device-pins-header h3 {
+  margin: 0;
+  color: #2c3e50;
+}
+
+.pins-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.pins-group {
+  background: white;
+  padding: 1rem;
+  border-radius: 6px;
+  border: 1px solid #e9ecef;
+}
+
+.pins-group h4 {
+  margin: 0 0 1rem 0;
+  color: #495057;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.pins-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.pin-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem;
+  background: #f8f9fa;
+  border-radius: 4px;
+  border: 1px solid #dee2e6;
+}
+
+.pin-number {
+  font-size: 0.75rem;
+  color: #6c757d;
+  margin-bottom: 0.25rem;
+  font-weight: 500;
+}
+
+.pin-value {
+  font-size: 1rem;
+  font-weight: bold;
+  font-family: 'Courier New', monospace;
+}
+
+.pin-value.gpio {
+  color: #28a745;
+}
+
+.pin-value.adc {
+  color: #007bff;
+}
+
+.no-pins {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #6c757d;
+  font-size: 0.85rem;
+  padding: 1rem;
+}
+
+.no-data {
+  text-align: center;
+  color: #6c757d;
+  padding: 2rem;
+  font-style: italic;
+}
+
+.view-details-link {
+  display: block;
+  text-align: center;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #dee2e6;
+  color: #3498db;
+  text-decoration: none;
+  font-size: 0.9rem;
+  transition: color 0.2s;
+}
+
+.view-details-link:hover {
+  color: #2980b9;
+  text-decoration: underline;
+}
+
+.device-select {
+  padding: 0.5rem 1rem;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  background: white;
+  cursor: pointer;
+}
+
+.device-select:focus {
+  outline: none;
+  border-color: #3498db;
+  box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+
+.history-table-container {
+  overflow-x: auto;
+  margin-top: 1rem;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  min-width: 800px;
+}
+
+.history-table thead {
+  background: #f8f9fa;
+  border-bottom: 2px solid #dee2e6;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.history-table th {
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+  font-weight: 600;
+  color: #495057;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-right: 1px solid #dee2e6;
+  white-space: nowrap;
+}
+
+.history-table th:last-child {
+  border-right: none;
+}
+
+.history-table th.gpio-header {
+  background: #d4edda;
+  color: #155724;
+}
+
+.history-table th.adc-header {
+  background: #cce5ff;
+  color: #004085;
+}
+
+.history-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid #e9ecef;
+  border-right: 1px solid #e9ecef;
+  color: #212529;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.history-table td:last-child {
+  border-right: none;
+}
+
+.history-table tbody tr:hover {
+  background: #f8f9fa;
+}
+
+.history-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.sticky-col {
+  position: sticky;
+  left: 0;
+  background: white;
+  z-index: 5;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+}
+
+.history-table thead .sticky-col {
+  background: #f8f9fa;
+  z-index: 15;
+}
+
+.history-table tbody tr:hover .sticky-col {
+  background: #f8f9fa;
+}
+
+.timestamp-cell {
+  font-family: 'Courier New', monospace;
+  font-size: 0.8rem;
+  color: #6c757d;
+  white-space: nowrap;
+  text-align: left;
+  padding-left: 1rem;
+  min-width: 180px;
+}
+
+.history-table td.sticky-col:not(.timestamp-cell) {
+  min-width: 120px;
+  text-align: left;
+  padding-left: 1rem;
+  font-weight: 500;
+}
+
+.gpio-cell {
+  color: #28a745;
+  font-weight: 600;
+  font-family: 'Courier New', monospace;
+  background: #f8fff9;
+}
+
+.adc-cell {
+  color: #007bff;
+  font-weight: 600;
+  font-family: 'Courier New', monospace;
+  background: #f0f8ff;
+}
+

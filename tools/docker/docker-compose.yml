@@ -58,6 +58,7 @@ services:
     build:
       context: ../..
       dockerfile: src/api-gateway/Dockerfile
+      network: host
     container_name: nms_api_gateway
     restart: always
     ports:
@@ -80,6 +81,7 @@ services:
     build:
       context: ../..
       dockerfile: src/user/Dockerfile
+      network: host
     restart: always
     environment:
       NATS_URL: nats://nms_communication:4222
@@ -100,6 +102,7 @@ services:
     build:
       context: ../..
       dockerfile: src/device/Dockerfile
+      network: host
     restart: always
     environment:
       NATS_URL: nats://nms_communication:4222

@@ -1,22 +1,34 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { deviceApi, scriptApi, Device, DevicePin } from '../services/api';
+import { deviceApi, Device, PinHistoryEntry } from '../services/api';
 import './DeviceDetails.css';
+
+const HISTORY_LIMIT = 100;
+const REFRESH_INTERVAL = 3000; // 3 seconds
 
 export default function DeviceDetails() {
   const { id } = useParams<{ id: string }>();
   const [device, setDevice] = useState<Device | null>(null);
-  const [pins, setPins] = useState<DevicePin[]>([]);
+  const [pinHistory, setPinHistory] = useState<PinHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
-  const [editingPin, setEditingPin] = useState<number | null>(null);
-  const [pinForm, setPinForm] = useState({ adcValue: 0, gpioValue: 0, mode: 'input' });
+  const [autoRefresh, setAutoRefresh] = useState(true);
 
   useEffect(() => {
     if (id) {
       fetchDevice();
-      fetchPins();
+      fetchPinHistory();
     }
   }, [id]);
+
+  useEffect(() => {
+    if (autoRefresh && id) {
+      const interval = setInterval(() => {
+        fetchPinHistory();
+      }, REFRESH_INTERVAL);
+
+      return () => clearInterval(interval);
+    }
+  }, [autoRefresh, id]);
 
   const fetchDevice = async () => {
     if (!id) return;
@@ -25,48 +37,37 @@ export default function DeviceDetails() {
       setDevice(response.device);
     } catch (error) {
       console.error('Error fetching device:', error);
-    }
-  };
-
-  const fetchPins = async () => {
-    if (!id) return;
-    try {
-      const response = await deviceApi.getAllPins(id);
-      setPins(response.pins || []);
-    } catch (error) {
-      console.error('Error fetching pins:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handlePinUpdate = async (pinNumber: number) => {
+  const fetchPinHistory = async () => {
     if (!id) return;
     try {
-      await deviceApi.updatePin(id, { pinNumber, ...pinForm });
-      setEditingPin(null);
-      fetchPins();
+      const response = await deviceApi.getAllPinsHistory(id, HISTORY_LIMIT);
+      console.log('Pin history response:', response);
+      const history = response.history || [];
+      console.log('Pin history entries:', history.length);
+      setPinHistory(history);
     } catch (error) {
-      console.error('Error updating pin:', error);
-      alert('Error updating pin');
+      console.error('Error fetching pin history:', error);
     }
   };
 
-  const handleBulkUpdate = async () => {
-    if (!id) return;
-    const updates = pins.map((pin) => ({
-      pinNumber: pin.pinNumber,
-      adcValue: Math.floor(Math.random() * 4096),
-      gpioValue: Math.floor(Math.random() * 2),
-    }));
+  const formatTimestamp = (timestamp: string | Date) => {
+    const date = typeof timestamp === 'string' ? new Date(timestamp) : timestamp;
+    return date.toLocaleString();
+  };
 
-    try {
-      await scriptApi.updateDevicePins(id, updates);
-      fetchPins();
-      alert('Pins updated successfully!');
-    } catch (error) {
-      console.error('Error bulk updating pins:', error);
-      alert('Error updating pins');
+  const getPinValue = (entry: PinHistoryEntry, pinNumber: number) => {
+    const pin = entry.pins?.find((p) => p.pinNumber === pinNumber);
+    if (!pin) return '-';
+    // For GPIO pins (0-7), show GPIO value; for ADC pins (8-15), show ADC value
+    if (pinNumber < 8) {
+      return pin.gpioValue !== undefined ? pin.gpioValue : '-';
+    } else {
+      return pin.adcValue !== undefined ? pin.adcValue : '-';
     }
   };
 
@@ -96,87 +97,72 @@ export default function DeviceDetails() {
 
       <div className="pins-section">
         <div className="section-header">
-          <h2>Pin Configuration (16 Pins)</h2>
-          <button onClick={handleBulkUpdate} className="btn btn-primary">
-            Bulk Update (Random Values)
-          </button>
+          <h2>Pin History</h2>
+          <div className="section-controls">
+            <label className="toggle-label">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(e) => setAutoRefresh(e.target.checked)}
+              />
+              Auto Refresh
+            </label>
+            <button onClick={() => { fetchPinHistory(); }} className="btn btn-secondary btn-sm">
+              Refresh Now
+            </button>
+          </div>
         </div>
 
-        <div className="pins-grid">
-          {pins.map((pin) => (
-            <div key={pin.pinNumber} className="pin-card">
-              <h4>Pin {pin.pinNumber}</h4>
-              {editingPin === pin.pinNumber ? (
-                <div className="pin-form">
-                  <div className="form-group">
-                    <label>ADC Value (0-4095)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="4095"
-                      value={pinForm.adcValue}
-                      onChange={(e) => setPinForm({ ...pinForm, adcValue: parseInt(e.target.value) || 0 })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>GPIO Value (0-1)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      max="1"
-                      value={pinForm.gpioValue}
-                      onChange={(e) => setPinForm({ ...pinForm, gpioValue: parseInt(e.target.value) || 0 })}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Mode</label>
-                    <select
-                      value={pinForm.mode}
-                      onChange={(e) => setPinForm({ ...pinForm, mode: e.target.value })}
-                    >
-                      <option value="input">Input</option>
-                      <option value="output">Output</option>
-                    </select>
-                  </div>
-                  <div className="pin-actions">
-                    <button
-                      onClick={() => handlePinUpdate(pin.pinNumber)}
-                      className="btn btn-primary btn-sm"
-                    >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => setEditingPin(null)}
-                      className="btn btn-secondary btn-sm"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <div className="pin-values">
-                    <p><strong>ADC:</strong> {pin.adcValue ?? 0}</p>
-                    <p><strong>GPIO:</strong> {pin.gpioValue ?? 0}</p>
-                    <p><strong>Mode:</strong> {pin.mode}</p>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setEditingPin(pin.pinNumber);
-                      setPinForm({
-                        adcValue: pin.adcValue ?? 0,
-                        gpioValue: pin.gpioValue ?? 0,
-                        mode: pin.mode,
-                      });
-                    }}
-                    className="btn btn-primary btn-sm"
-                  >
-                    Edit
-                  </button>
-                </>
-              )}
+        <div className="pins-table-container">
+          {pinHistory.length === 0 ? (
+            <div className="no-data">
+              <p>No pin history available.</p>
+              <p style={{ fontSize: '0.85rem', marginTop: '0.5rem' }}>
+                History entries: {pinHistory.length}. Start the device client to generate history.
+              </p>
             </div>
-          ))}
+          ) : (
+            <>
+              <div style={{ marginBottom: '0.5rem', fontSize: '0.9rem', color: '#666' }}>
+                Showing {pinHistory.length} history entries
+              </div>
+              <table className="pins-table">
+                <thead>
+                  <tr>
+                    <th className="sticky-col">Timestamp</th>
+                    {Array.from({ length: 8 }, (_, i) => (
+                      <th key={i} className="gpio-header">
+                        GPIO-{i}
+                      </th>
+                    ))}
+                    {Array.from({ length: 8 }, (_, i) => (
+                      <th key={i + 8} className="adc-header">
+                        ADC-{i + 8}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pinHistory.map((entry, index) => (
+                    <tr key={`${entry.timestamp}-${index}`}>
+                      <td className="timestamp-cell sticky-col">{formatTimestamp(entry.timestamp)}</td>
+                      {Array.from({ length: 16 }, (_, i) => {
+                        const value = getPinValue(entry, i);
+                        return (
+                          <td
+                            key={i}
+                            className={i < 8 ? 'gpio-cell' : 'adc-cell'}
+                          >
+                            {value}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
       </div>
     </div>
